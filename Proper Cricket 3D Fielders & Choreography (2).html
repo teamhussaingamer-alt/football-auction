@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pitch & Crease | Football & Cricket Auction Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --accent-glow: rgba(16, 185, 129, 0.25);
+      --accent-secondary: #34d399;
+      --bg-radial: radial-gradient(circle at top center, rgba(16, 185, 129, 0.14), transparent 55%);
+    }
+    body.mode-cricket {
+      --accent: #3b82f6;
+      --accent-dark: #1d4ed8;
+      --accent-glow: rgba(59, 130, 246, 0.28);
+      --accent-secondary: #f59e0b;
+      --bg-radial: radial-gradient(circle at top center, rgba(59, 130, 246, 0.16), transparent 55%);
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #070b14;
+      background-image: var(--bg-radial);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .accent-bg { background-color: var(--accent); }
+    .accent-bg:hover { background-color: var(--accent-dark); }
+    .accent-text { color: var(--accent); }
+    .accent-border { border-color: var(--accent); }
+    .accent-glow { box-shadow: 0 0 24px var(--accent-glow); }
+    .secondary-text { color: var(--accent-secondary); }
+    .timer-bar {
+      transition: width 0.2s linear, background-color 0.3s ease;
+    }
+    .fade-in {
+      animation: fadeIn 0.35s ease forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pulse-ring {
+      animation: pulseRing 1.6s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 var(--accent-glow); }
+      70% { box-shadow: 0 0 0 12px rgba(0, 0, 0, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+    }
+    /* Custom scrollbar for commentary & squads */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+  </style>
+</head>
+<body class="mode-football antialiased selection:bg-emerald-500/30">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl border border-slate-700 bg-slate-900/95 px-4 py-3 text-sm font-medium text-white shadow-2xl backdrop-blur"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div id="brandIcon" class="flex h-10 w-10 items-center justify-center rounded-xl accent-bg text-xl shadow-lg">
+          ⚽
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight text-white sm:text-lg">
+            Pitch &amp; Crease <span class="accent-text">Auction</span>
+          </h1>
+          <p id="modeSubtitle" class="text-[11px] font-medium text-slate-400">Football Draft &amp; Match Simulator</p>
+        </div>
+      </div>
+
+      <!-- Top-Right Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="navResetBtn" onclick="resetGame()" class="hidden rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">
+          ↻ Reset Auction
+        </button>
+
+        <!-- Sport Mode Switcher -->
+        <button id="modeToggleBtn" onclick="toggleSportMode()" class="group flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 p-1 pr-3 text-xs font-bold text-white shadow-lg transition hover:border-slate-500">
+          <span id="modeTogglePill" class="flex h-7 items-center gap-1.5 rounded-full accent-bg px-3 text-xs font-bold text-slate-950 shadow">
+            🏏 Switch to Cricket
+          </span>
+          <span id="modeToggleHint" class="hidden text-[11px] font-medium text-slate-400 sm:inline">Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-6 sm:py-8">
+
+    <!-- ==================== LOBBY SCREEN ==================== -->
+    <section id="lobbyScreen" class="fade-in space-y-6">
+      <div class="text-center space-y-2 max-w-2xl mx-auto">
+        <span id="lobbyBadge" class="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1 text-xs font-semibold accent-text">
+          ⚽ Live Global Auction Season
+        </span>
+        <h2 class="text-3xl font-black tracking-tight text-white sm:text-4xl">
+          Build Your Dream Squad. <span class="accent-text">Win Match Day.</span>
+        </h2>
+        <p class="text-sm text-slate-400 sm:text-base">
+          Outbid rivals in a real-time auction, simulate the match with your drafted team, then reset anytime for a brand-new auction.
+        </p>
+      </div>
+
+      <!-- Manager Setup Card -->
+      <div class="glass-card mx-auto max-w-3xl rounded-2xl p-5 sm:p-6">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Your Name / Team Name</label>
+            <input id="managerNameInput" type="text" value="Aarav Mehta" maxlength="24"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-2.5 text-sm font-semibold text-white outline-none transition focus:border-emerald-400" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Starting Auction Budget</label>
+            <select id="budgetSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-2.5 text-sm font-semibold text-white outline-none transition">
+              <!-- Populated dynamically per sport -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Lobby Type Tabs -->
+        <div class="mt-6 grid gap-4 md:grid-cols-2">
+          <!-- Public Auction -->
+          <div class="flex flex-col justify-between rounded-2xl border border-slate-700/80 bg-slate-900/60 p-5 transition hover:border-slate-500">
+            <div>
+              <div class="mb-3 flex items-center justify-between">
+                <span class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold accent-text">PUBLIC LOBBY</span>
+                <span class="flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+                  <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span> Matchmaking Open
+                </span>
+              </div>
+              <h3 class="text-lg font-extrabold text-white">Join Public Auction</h3>
+              <p class="mt-1 text-xs text-slate-400 leading-relaxed">
+                Enter the waiting room with real players. If no one joins within 30 seconds, empty seats fill automatically so you can play.
+              </p>
+            </div>
+            <button onclick="enterWaitingRoom('public')" class="mt-5 w-full rounded-xl accent-bg px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:scale-[1.01] active:scale-[0.99]">
+              Join Public Auction →
+            </button>
+          </div>
+
+          <!-- Private Auction -->
+          <div class="flex flex-col justify-between rounded-2xl border border-slate-700/80 bg-slate-900/60 p-5 transition hover:border-slate-500">
+            <div>
+              <div class="mb-3 flex items-center justify-between">
+                <span class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold secondary-text">PRIVATE ROOM</span>
+                <span id="roomCodeBadge" class="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-xs font-bold text-white">----</span>
+              </div>
+              <h3 class="text-lg font-extrabold text-white">Create Private Auction</h3>
+              <p class="mt-1 text-xs text-slate-400 leading-relaxed">
+                Friends only—no auto-fill ever. Share your WhatsApp invite link or room code and start when your friends arrive.
+              </p>
+
+              <!-- Share Buttons -->
+              <div class="mt-3 grid grid-cols-2 gap-2">
+                <button onclick="shareWhatsApp()" class="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110">
+                  💬 WhatsApp Invite
+                </button>
+                <button onclick="copyInviteLink()" class="flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-700">
+                  🔗 Copy Link
+                </button>
+              </div>
+            </div>
+
+            <button onclick="enterWaitingRoom('private')" class="mt-4 w-full rounded-xl border border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-slate-100 hover:scale-[1.01] active:scale-[0.99]">
+              Create Private Room →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini How-To-Play Row -->
+      <div class="mx-auto grid max-w-3xl grid-cols-3 gap-3 text-center">
+        <div class="glass-card rounded-xl p-3">
+          <div class="text-lg">1️⃣</div>
+          <div class="mt-1 text-xs font-bold text-white">Live Bid</div>
+          <div class="text-[11px] text-slate-400">Draft top stars</div>
+        </div>
+        <div class="glass-card rounded-xl p-3">
+          <div class="text-lg">2️⃣</div>
+          <div class="mt-1 text-xs font-bold text-white">Play Match</div>
+          <div class="text-[11px] text-slate-400">Simulate vs rival</div>
+        </div>
+        <div class="glass-card rounded-xl p-3">
+          <div class="text-lg">3️⃣</div>
+          <div class="mt-1 text-xs font-bold text-white">Reset</div>
+          <div class="text-[11px] text-slate-400">New auction anytime</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== WAITING ROOM SCREEN ==================== -->
+    <section id="waitingScreen" class="hidden fade-in space-y-5">
+      <div class="glass-card mx-auto max-w-3xl rounded-3xl p-6 sm:p-8 accent-glow">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div>
+            <span id="waitRoomTypeBadge" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold uppercase tracking-wider accent-text">PUBLIC LOBBY</span>
+            <h2 class="mt-2 text-2xl font-black text-white">Waiting Room</h2>
+            <p id="waitRoomSubtitle" class="text-xs text-slate-400">Waiting for other managers to join...</p>
+          </div>
+          <div class="text-right">
+            <div id="waitTimerBox" class="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-2 text-center">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Auto-Fill In</div>
+              <div id="waitCountdownText" class="font-mono text-2xl font-black accent-text">30s</div>
+            </div>
+            <div id="waitPrivateCodeBox" class="hidden rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-2 text-center">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Room Code</div>
+              <div id="waitRoomCodeDisplay" class="font-mono text-lg font-black secondary-text">----</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Players Grid (4 Seats) -->
+        <div class="mt-5">
+          <div class="mb-2 flex items-center justify-between text-xs font-semibold text-slate-400">
+            <span>Managers in Lobby</span>
+            <span id="waitSeatCount">1 / 4 Joined</span>
+          </div>
+          <div id="waitPlayersGrid" class="grid gap-3 sm:grid-cols-2"></div>
+        </div>
+
+        <!-- Private Share Controls inside Waiting Room -->
+        <div id="waitPrivateShareRow" class="hidden mt-5 flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700/80 bg-slate-950/60 p-4">
+          <p class="text-xs text-slate-300">Share this room with friends—no auto-fill will ever happen here.</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="shareWhatsApp()" class="rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110">
+              💬 WhatsApp Invite
+            </button>
+            <button onclick="copyInviteLink()" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-700">
+              🔗 Copy Link
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <button id="skipWaitFillBtn" onclick="skipWaitAndFillPublic()" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 transition hover:bg-slate-700">
+              Skip Wait &amp; Fill Lobby
+            </button>
+            <button id="addFriendDemoBtn" onclick="addFriendManually()" class="hidden rounded-xl border border-slate-600 bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 transition hover:bg-slate-700">
+              + Add a friend manually (local demo)
+            </button>
+          </div>
+          <button id="waitStartAuctionBtn" onclick="launchAuctionFromWaitingRoom()" disabled
+            class="rounded-xl accent-bg px-6 py-3 text-sm font-black text-slate-950 shadow-lg transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-40">
+            Start Auction →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== AUCTION SCREEN ==================== -->
+    <section id="auctionScreen" class="hidden fade-in space-y-5">
+      <!-- Top Stats Strip -->
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Room Mode</p>
+          <p id="aucRoomLabel" class="mt-1 text-sm font-extrabold text-white">Public Lobby</p>
+          <p id="aucRoomCodeText" class="font-mono text-[11px] accent-text"></p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Remaining Budget</p>
+          <p id="userBudgetDisplay" class="mt-1 text-xl font-black accent-text">€1,000</p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Your Squad</p>
+          <p id="userSquadCount" class="mt-1 text-xl font-black text-white">0 / 7</p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Players Left</p>
+          <p id="playersRemainingDisplay" class="mt-1 text-xl font-black secondary-text">18</p>
+        </div>
+      </div>
+
+      <div class="grid gap-5 lg:grid-cols-3">
+        <!-- Main Auction Stage -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="glass-card rounded-3xl p-5 sm:p-7 accent-glow">
+            <!-- Timer -->
+            <div class="mb-4 flex items-center justify-between text-xs font-bold">
+              <span class="uppercase tracking-wider text-slate-400">Live Lot <span id="lotNumberText" class="text-white">#1</span></span>
+              <span id="timerText" class="accent-text font-mono text-sm">10s</span>
+            </div>
+            <div class="mb-6 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+              <div id="timerBar" class="timer-bar h-full w-full accent-bg"></div>
+            </div>
+
+            <!-- Current Player Card -->
+            <div id="currentPlayerCard" class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div class="flex items-center gap-4">
+                <div id="playerAvatar" class="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-slate-700 bg-slate-900 text-4xl shadow-inner">
+                  ⚽
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="playerRoleBadge" class="rounded-md bg-slate-800 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider accent-text">FWD</span>
+                  </div>
+                  <h3 id="playerNameText" class="mt-1 text-2xl font-black text-white sm:text-3xl">Kylian Mbappé</h3>
+                  <div class="mt-2 inline-flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/90 px-3 py-1.5 text-xs">
+                    <span class="font-semibold uppercase tracking-wider text-slate-400">Currently Playing For</span>
+                    <span id="playerClubText" class="font-extrabold text-white">Real Madrid • La Liga</span>
+                  </div>
+                  <p class="mt-2 text-xs font-semibold text-slate-400">
+                    Base Price: <span id="playerBasePrice" class="text-white">€160</span>
+                  </p>
+                </div>
+              </div>
+
+              <!-- OVR Rating Badge -->
+              <div class="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-1">
+                <div class="flex h-16 w-16 flex-col items-center justify-center rounded-2xl border-2 accent-border bg-slate-950/90 shadow-lg">
+                  <span id="playerOvrText" class="text-2xl font-black leading-none text-white">92</span>
+                  <span class="text-[9px] font-bold uppercase tracking-widest accent-text">OVR</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Current Bid Box -->
+            <div class="mt-6 grid gap-3 rounded-2xl border border-slate-700/80 bg-slate-950/70 p-4 sm:grid-cols-2 sm:items-center">
+              <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Current Highest Bid</p>
+                <p id="currentBidAmount" class="text-3xl font-black text-white">€160</p>
+              </div>
+              <div class="sm:text-right">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Leading Bidder</p>
+                <p id="currentBidderName" class="text-base font-extrabold accent-text">No bids yet</p>
+              </div>
+            </div>
+
+            <!-- Bidding Actions -->
+            <div class="mt-5 flex flex-wrap gap-2">
+              <button id="bidBtn10" onclick="userPlaceBid(10)" class="pulse-ring flex-1 min-w-[110px] rounded-xl accent-bg px-4 py-3.5 text-sm font-black text-slate-950 shadow-lg transition hover:scale-[1.01] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">
+                +€10 (<span id="nextBidLabel10">€170</span>)
+              </button>
+              <button id="bidBtn25" onclick="userPlaceBid(25)" class="flex-1 min-w-[110px] rounded-xl border border-slate-600 bg-slate-800 px-4 py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40">
+                +€25 (<span id="nextBidLabel25">€185</span>)
+              </button>
+              <button id="bidBtn50" onclick="userPlaceBid(50)" class="flex-1 min-w-[110px] rounded-xl border border-slate-600 bg-slate-800 px-4 py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40">
+                +€50 (<span id="nextBidLabel50">€210</span>)
+              </button>
+              <button id="skipBtn" onclick="skipCurrentPlayer()" class="rounded-xl border border-slate-600 bg-slate-900 px-5 py-3.5 text-sm font-bold text-slate-200 transition hover:bg-slate-700">
+                Pass
+              </button>
+            </div>
+
+            <!-- Utility Row -->
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-4 text-xs">
+              <span id="auctionFeedMsg" class="font-medium text-slate-300">Waiting for opening bid...</span>
+              <button onclick="autoFillAndGoToMatch()" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-bold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">
+                ⚡ Auto-Fill &amp; Play Match
+              </button>
+            </div>
+          </div>
+
+          <!-- Private Share Banner (only shown in private mode) -->
+          <div id="privateShareBar" class="hidden glass-card flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+            <div class="text-xs">
+              <span class="font-bold text-white">Invite friends to this private room:</span>
+              <span id="privateBarCode" class="ml-2 rounded bg-slate-950 px-2 py-0.5 font-mono font-bold accent-text"></span>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="shareWhatsApp()" class="rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-bold text-slate-950">💬 WhatsApp</button>
+              <button onclick="copyInviteLink()" class="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-bold text-white">Copy Link</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sidebar: User Squad & Rivals -->
+        <div class="space-y-4">
+          <div class="glass-card rounded-2xl p-4">
+            <div class="mb-3 flex items-center justify-between">
+              <h4 id="userSquadTitle" class="text-sm font-extrabold text-white">Your Squad</h4>
+              <span id="userAvgOvr" class="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-bold accent-text">OVR --</span>
+            </div>
+            <ul id="userSquadList" class="max-h-56 space-y-2 overflow-y-auto pr-1 text-xs">
+              <li class="rounded-xl border border-dashed border-slate-700 p-3 text-center text-slate-500">
+                No players drafted yet. Place a bid!
+              </li>
+            </ul>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4">
+            <h4 class="mb-3 text-sm font-extrabold text-white">Rival Managers</h4>
+            <div id="rivalsList" class="space-y-2 text-xs"></div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4">
+            <h4 class="mb-3 text-sm font-extrabold text-white">Up Next Queue</h4>
+            <ul id="upNextList" class="max-h-48 space-y-2 overflow-y-auto pr-1 text-xs"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MATCH SCREEN ==================== -->
+    <section id="matchScreen" class="hidden fade-in space-y-5">
+      <div class="glass-card rounded-3xl p-5 sm:p-7 accent-glow">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div>
+            <span id="matchStageBadge" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold uppercase tracking-wider accent-text">MATCH DAY</span>
+            <h2 class="mt-2 text-2xl font-black text-white">3D Coach Touchline View</h2>
+            <p class="text-xs text-slate-400">Drag the stadium to look around from your dugout seat while your drafted squad plays.</p>
+          </div>
+          <!-- Live Scoreboard Pill -->
+          <div class="flex items-center gap-3 rounded-2xl border border-slate-700 bg-slate-950/90 px-4 py-2.5">
+            <div class="text-right">
+              <div id="sbUserLabel" class="text-[10px] font-bold uppercase tracking-wider accent-text">You</div>
+              <div id="sbUserScore" class="font-mono text-2xl font-black leading-none text-white">0</div>
+            </div>
+            <div class="flex flex-col items-center px-2">
+              <span id="sbClock" class="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200">0'</span>
+              <span class="mt-0.5 text-[10px] text-slate-500">VS</span>
+            </div>
+            <div class="text-left">
+              <div id="sbRivalLabel" class="text-[10px] font-bold uppercase tracking-wider secondary-text">Rival</div>
+              <div id="sbRivalScore" class="font-mono text-2xl font-black leading-none text-white">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D Stadium Viewport -->
+        <div class="relative mt-5 overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950 shadow-2xl">
+          <div id="stadium3dContainer" class="h-72 w-full cursor-grab active:cursor-grabbing sm:h-[28rem]"></div>
+          <!-- Camera Angle Switcher Overlay -->
+          <div class="pointer-events-auto absolute left-3 top-3 flex flex-wrap gap-1.5">
+            <button onclick="setCameraPreset('coach')" id="camCoachBtn" class="rounded-lg accent-bg px-2.5 py-1 text-[11px] font-extrabold text-slate-950 shadow">
+              🪑 Coach Dugout
+            </button>
+            <button onclick="setCameraPreset('broadcast')" id="camBroadcastBtn" class="rounded-lg border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur hover:bg-slate-800">
+              📺 Broadcast
+            </button>
+            <button onclick="setCameraPreset('top')" id="camTopBtn" class="rounded-lg border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur hover:bg-slate-800">
+              🦅 Tactical
+            </button>
+          </div>
+          <!-- Live Radar / Minimap -->
+          <div class="pointer-events-none absolute right-3 top-3 hidden rounded-xl border border-white/15 bg-slate-950/75 p-2 backdrop-blur sm:block">
+            <canvas id="stadiumRadarCanvas" width="128" height="76" class="rounded-lg"></canvas>
+            <div class="mt-1 flex items-center justify-between px-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              <span class="accent-text">● You</span>
+              <span class="text-rose-400">● Rival</span>
+            </div>
+          </div>
+          <!-- Live Event Flash Banner -->
+          <div id="stadiumEventFlash" class="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3 opacity-0 transition-opacity duration-300">
+            <span id="stadiumEventFlashText" class="rounded-full border border-emerald-400/50 bg-slate-950/90 px-4 py-1.5 text-xs font-black tracking-wide text-white shadow-xl backdrop-blur">
+              ⚽ GOAL!
+            </span>
+          </div>
+          <!-- Live Play-by-Play Action Pill -->
+          <div class="pointer-events-none absolute bottom-3 left-3 hidden rounded-xl border border-white/10 bg-slate-950/80 px-3 py-1.5 text-[11px] font-bold text-slate-200 backdrop-blur sm:flex sm:items-center sm:gap-2">
+            <span id="livePlayDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+            <span id="livePlayText">Dugout Ready — Kick off to see live plays</span>
+          </div>
+        </div>
+
+        <!-- Match Controls -->
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <select id="matchDurationSelect" class="rounded-xl border border-slate-600 bg-slate-900 px-3 py-3 text-xs font-bold text-white outline-none focus:border-emerald-400">
+            <option value="1">⏱ 1 Min Match</option>
+            <option value="3">⏱ 3 Min Match</option>
+            <option value="continuous">∞ Continuous Match</option>
+          </select>
+          <button id="startMatchBtn" onclick="startMatchSimulation()" class="rounded-xl accent-bg px-8 py-3.5 text-sm font-black text-slate-950 shadow-lg transition hover:scale-[1.02]">
+            ▶ Kick Off Match
+          </button>
+          <button id="stopMatchBtn" onclick="stopAndEndMatch()" class="hidden rounded-xl border border-rose-500/60 bg-rose-500/20 px-6 py-3.5 text-sm font-black text-rose-200 transition hover:bg-rose-500/30">
+            ⏹ Stop &amp; Full Time
+          </button>
+          <button id="postMatchResetBtn" onclick="resetGame()" class="hidden rounded-xl bg-white px-8 py-3.5 text-sm font-black text-slate-950 shadow-lg transition hover:bg-slate-200">
+            ↻ Reset &amp; Start Next Auction
+          </button>
+        </div>
+
+        <!-- Final Result Banner -->
+        <div id="matchResultBanner" class="hidden mt-6 rounded-2xl border border-slate-700 bg-slate-950/80 p-5 text-center">
+          <h4 id="resultHeadline" class="text-2xl font-black accent-text">VICTORY!</h4>
+          <p id="resultSummary" class="mt-1 text-xs text-slate-300"></p>
+          <div id="matchStatsGrid" class="mt-4 grid grid-cols-3 gap-2 text-center text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Live Commentary & Lineups -->
+      <div class="grid gap-5 lg:grid-cols-3">
+        <div class="glass-card rounded-2xl p-5 lg:col-span-2">
+          <h4 class="mb-3 text-sm font-extrabold text-white">Live Match Commentary</h4>
+          <ul id="commentaryFeed" class="max-h-80 space-y-2 overflow-y-auto pr-1 text-xs sm:text-sm">
+            <li class="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-slate-400">
+              Click the start button above to begin the live simulation!
+            </li>
+          </ul>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <h4 class="mb-3 text-sm font-extrabold text-white">Your Starting Lineup</h4>
+          <ul id="matchLineupList" class="max-h-80 space-y-2 overflow-y-auto pr-1 text-xs"></ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== DATA POOLS ====================
+    const REALISTIC_NAMES = [
+      'Rohan Sharma', 'Kabir Patel', 'Aarav Verma', 'Arjun Nair',
+      'Liam Hayes', 'Mateo Silva', 'Noah Brooks', 'Daniel Reyes',
+      'Zain Khan', 'Vivek Mehta', 'Lucas Carter', 'Ethan Cole'
+    ];
+
+    const SPORT_CONFIG = {
+      football: {
+        name: 'Football',
+        icon: '⚽',
+        subtitle: 'Football Draft & Match Simulator',
+        switchLabel: '🏏 Switch to Cricket',
+        lobbyBadge: '⚽ Live Football Auction Season',
+        currencyPrefix: '€',
+        currencySuffix: '',
+        budgets: [1000],
+        defaultBudget: 1000,
+        bidIncrement: 10,
+        targetSquadSize: 7,
+        kickoffLabel: '▶ Kick Off Match',
+        rivals: ['Rohan Sharma', 'Liam Hayes', 'Mateo Silva'],
+        players: [
+          { name: 'Kylian Mbappé', role: 'FWD', ovr: 93, base: 160, club: 'Real Madrid • La Liga', icon: '⚡' },
+          { name: 'Erling Haaland', role: 'FWD', ovr: 92, base: 155, club: 'Manchester City • Premier League', icon: '🦾' },
+          { name: 'Jude Bellingham', role: 'MID', ovr: 91, base: 145, club: 'Real Madrid • La Liga', icon: '💎' },
+          { name: 'Vinícius Jr.', role: 'FWD', ovr: 91, base: 145, club: 'Real Madrid • La Liga', icon: '🔥' },
+          { name: 'Lamine Yamal', role: 'FWD', ovr: 88, base: 120, club: 'FC Barcelona • La Liga', icon: '✨' },
+          { name: 'Lionel Messi', role: 'FWD', ovr: 94, base: 160, club: 'Inter Miami • MLS', icon: '🐐' },
+          { name: 'Cristiano Ronaldo', role: 'FWD', ovr: 91, base: 140, club: 'Al-Nassr • Saudi Pro League', icon: '👑' },
+          { name: 'Pedri', role: 'MID', ovr: 87, base: 95, club: 'FC Barcelona • La Liga', icon: '🪄' },
+          { name: 'Rodri', role: 'MID', ovr: 91, base: 135, club: 'Manchester City • Premier League', icon: '⚓' },
+          { name: 'Mohamed Salah', role: 'FWD', ovr: 90, base: 130, club: 'Liverpool • Premier League', icon: '🌟' },
+          { name: 'Bukayo Saka', role: 'FWD', ovr: 88, base: 110, club: 'Arsenal • Premier League', icon: '🌶️' },
+          { name: 'Cole Palmer', role: 'MID', ovr: 87, base: 100, club: 'Chelsea • Premier League', icon: '🥶' },
+          { name: 'Harry Kane', role: 'FWD', ovr: 90, base: 125, club: 'Bayern Munich • Bundesliga', icon: '🎯' },
+          { name: 'Kevin De Bruyne', role: 'MID', ovr: 90, base: 120, club: 'SSC Napoli • Serie A', icon: '🧠' },
+          { name: 'Virgil van Dijk', role: 'DEF', ovr: 90, base: 115, club: 'Liverpool • Premier League', icon: '🛡️' },
+          { name: 'William Saliba', role: 'DEF', ovr: 88, base: 100, club: 'Arsenal • Premier League', icon: '🗼' },
+          { name: 'Alisson Becker', role: 'GK', ovr: 89, base: 90, club: 'Liverpool • Premier League', icon: '🧤' },
+          { name: 'Thibaut Courtois', role: 'GK', ovr: 90, base: 95, club: 'Real Madrid • La Liga', icon: '🦒' }
+        ]
+      },
+      cricket: {
+        name: 'Cricket',
+        icon: '🏏',
+        subtitle: 'T20 Cricket Auction & Match Simulator',
+        switchLabel: '⚽ Switch to Football',
+        lobbyBadge: '🏏 Live T20 Cricket Mega Auction',
+        currencyPrefix: '€',
+        currencySuffix: '',
+        budgets: [1000],
+        defaultBudget: 1000,
+        bidIncrement: 10,
+        targetSquadSize: 7,
+        kickoffLabel: '▶ Start T20 Match',
+        rivals: ['Kabir Patel', 'Arjun Nair', 'Vivek Mehta'],
+        players: [
+          { name: 'Virat Kohli', role: 'BAT', ovr: 95, base: 160, club: 'Royal Challengers Bengaluru • IPL', icon: '👑' },
+          { name: 'Rohit Sharma', role: 'BAT', ovr: 92, base: 145, club: 'Mumbai Indians • IPL', icon: '💥' },
+          { name: 'Jasprit Bumrah', role: 'BOWL', ovr: 95, base: 160, club: 'Mumbai Indians • IPL', icon: '🎯' },
+          { name: 'Hardik Pandya', role: 'AR', ovr: 91, base: 135, club: 'Mumbai Indians • IPL', icon: '💪' },
+          { name: 'Suryakumar Yadav', role: 'BAT', ovr: 92, base: 140, club: 'Mumbai Indians • IPL', icon: '🌀' },
+          { name: 'Shubman Gill', role: 'BAT', ovr: 89, base: 115, club: 'Gujarat Titans • IPL', icon: '✨' },
+          { name: 'Pat Cummins', role: 'BOWL', ovr: 91, base: 130, club: 'Sunrisers Hyderabad • IPL', icon: '🏆' },
+          { name: 'Travis Head', role: 'BAT', ovr: 90, base: 125, club: 'Sunrisers Hyderabad • IPL', icon: '⚡' },
+          { name: 'Rashid Khan', role: 'BOWL', ovr: 92, base: 140, club: 'Gujarat Titans • IPL', icon: '🪄' },
+          { name: 'Mitchell Starc', role: 'BOWL', ovr: 89, base: 110, club: 'Delhi Capitals • IPL', icon: '🔥' },
+          { name: 'Rishabh Pant', role: 'WK', ovr: 90, base: 130, club: 'Lucknow Super Giants • IPL', icon: '🏏' },
+          { name: 'Ravindra Jadeja', role: 'AR', ovr: 89, base: 115, club: 'Chennai Super Kings • IPL', icon: '⚔️' },
+          { name: 'KL Rahul', role: 'WK', ovr: 88, base: 105, club: 'Delhi Capitals • IPL', icon: '💎' },
+          { name: 'Shreyas Iyer', role: 'BAT', ovr: 88, base: 110, club: 'Punjab Kings • IPL', icon: '🎖️' },
+          { name: 'Abhishek Sharma', role: 'AR', ovr: 87, base: 95, club: 'Sunrisers Hyderabad • IPL', icon: '🚀' },
+          { name: 'Trent Boult', role: 'BOWL', ovr: 88, base: 100, club: 'Mumbai Indians • IPL', icon: '💨' },
+          { name: 'Heinrich Klaasen', role: 'WK', ovr: 90, base: 125, club: 'Sunrisers Hyderabad • IPL', icon: '💣' },
+          { name: 'Jos Buttler', role: 'WK', ovr: 90, base: 120, club: 'Gujarat Titans • IPL', icon: '🌟' }
+        ]
+      }
+    };
+
+    // ==================== GAME STATE ====================
+    let state = {
+      sport: 'football',
+      screen: 'lobby', // lobby | waiting | auction | match
+      roomType: 'public',
+      roomCode: '',
+      managerName: 'Aarav Mehta',
+      startingBudget: 1000,
+      userBudget: 1000,
+      userSquad: [],
+      lobbyRivals: [], // realistic names joined in waiting room
+      rivals: [],
+      pool: [],
+      currentIndex: 0,
+      currentBid: 0,
+      highestBidder: null, // 'user' | rival index | null
+      timer: 10,
+      waitSeconds: 30,
+      waitInterval: null,
+      timerInterval: null,
+      aiBidTimeout: null,
+      matchInterval: null
+    };
+
+    // ==================== HELPERS ====================
+    function cfg() { return SPORT_CONFIG[state.sport]; }
+    function fmtMoney(val) { return `€${Number(val).toLocaleString('en-US')}`; }
+    function getNextBidAmount(inc = 10) {
+      return state.highestBidder === null ? state.currentBid : state.currentBid + inc;
+    }
+
+    function renderBidState() {
+      document.getElementById('currentBidAmount').textContent = fmtMoney(state.currentBid);
+      const bidderEl = document.getElementById('currentBidderName');
+      if (state.highestBidder === null) {
+        bidderEl.textContent = 'No bids yet';
+      } else if (state.highestBidder === 'user') {
+        bidderEl.textContent = `${state.managerName} (You)`;
+      } else {
+        bidderEl.textContent = state.rivals[state.highestBidder].name;
+      }
+
+      [10, 25, 50].forEach(inc => {
+        const nextBid = getNextBidAmount(inc);
+        const label = document.getElementById(`nextBidLabel${inc}`);
+        const btn = document.getElementById(`bidBtn${inc}`);
+        if (label) label.textContent = fmtMoney(nextBid);
+        if (btn) btn.disabled = !(state.userBudget >= nextBid && state.highestBidder !== 'user');
+      });
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let p1 = '', p2 = '';
+      for (let i = 0; i < 4; i++) {
+        p1 += chars[Math.floor(Math.random() * chars.length)];
+        p2 += Math.floor(Math.random() * 10);
+      }
+      return `${p1}-${p2}`;
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+    function calcAvgOvr(squad) {
+      if (!squad.length) return 75;
+      const sum = squad.reduce((a, p) => a + p.ovr, 0);
+      return Math.round(sum / squad.length);
+    }
+    function showScreen(name) {
+      state.screen = name;
+      ['lobby', 'waiting', 'auction', 'match'].forEach(s => {
+        const el = document.getElementById(`${s}Screen`);
+        if (el) el.classList.toggle('hidden', s !== name);
+      });
+      const resetBtn = document.getElementById('navResetBtn');
+      if (resetBtn) resetBtn.classList.toggle('hidden', name === 'lobby');
+    }
+
+    // ==================== SPORT MODE SWITCHER ====================
+    function applySportTheme() {
+      const c = cfg();
+      document.body.classList.toggle('mode-football', state.sport === 'football');
+      document.body.classList.toggle('mode-cricket', state.sport === 'cricket');
+      document.getElementById('brandIcon').textContent = c.icon;
+      document.getElementById('modeSubtitle').textContent = c.subtitle;
+      document.getElementById('modeTogglePill').textContent = c.switchLabel;
+      document.getElementById('lobbyBadge').textContent = c.lobbyBadge;
+
+      const sel = document.getElementById('budgetSelect');
+      sel.innerHTML = c.budgets.map(b =>
+        `<option value="${b}" ${b === c.defaultBudget ? 'selected' : ''}>${fmtMoney(b)}</option>`
+      ).join('');
+
+      const nameInput = document.getElementById('managerNameInput');
+      if (!nameInput.value.trim()) {
+        nameInput.value = 'Aarav Mehta';
+      }
+    }
+
+    function toggleSportMode() {
+      clearTimers();
+      state.sport = state.sport === 'football' ? 'cricket' : 'football';
+      applySportTheme();
+      state.roomCode = generateRoomCode();
+      document.getElementById('roomCodeBadge').textContent = state.roomCode;
+      showScreen('lobby');
+      showToast(`Switched to ${cfg().icon} ${cfg().name} Mode!`);
+    }
+
+    // ==================== WHATSAPP & COPY INVITE ====================
+    function getInviteMessage() {
+      const base = window.location.href.split('?')[0];
+      const link = `${base}?room=${state.roomCode}&sport=${state.sport}`;
+      return `Join my private ${cfg().icon} ${cfg().name} Auction room! Room Code: ${state.roomCode}\nPlay here: ${link}`;
+    }
+
+    function shareWhatsApp() {
+      const text = encodeURIComponent(getInviteMessage());
+      window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+    }
+
+    function copyInviteLink() {
+      const msg = getInviteMessage();
+      const ta = document.createElement('textarea');
+      ta.value = msg;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('✅ Invite link copied! Share it with friends.');
+      } catch (e) {
+        showToast('Room Code: ' + state.roomCode);
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==================== AUCTION LOGIC ====================
+    function clearTimers() {
+      clearInterval(state.waitInterval);
+      clearInterval(state.timerInterval);
+      clearTimeout(state.aiBidTimeout);
+      clearInterval(state.matchInterval);
+    }
+
+    function pickUnusedRealisticName() {
+      const used = new Set([state.managerName.toLowerCase(), ...state.lobbyRivals.map(n => n.toLowerCase())]);
+      const available = REALISTIC_NAMES.filter(n => !used.has(n.toLowerCase()));
+      if (!available.length) return `Manager ${state.lobbyRivals.length + 2}`;
+      return available[Math.floor(Math.random() * available.length)];
+    }
+
+    function enterWaitingRoom(roomType) {
+      clearTimers();
+      const c = cfg();
+      state.roomType = roomType;
+      state.managerName = (document.getElementById('managerNameInput').value || 'Aarav Mehta').trim();
+      state.startingBudget = parseInt(document.getElementById('budgetSelect').value, 10) || c.defaultBudget;
+      state.lobbyRivals = [];
+      state.waitSeconds = 30;
+
+      const isPrivate = roomType === 'private';
+      document.getElementById('waitRoomTypeBadge').textContent = isPrivate ? 'PRIVATE ROOM' : 'PUBLIC LOBBY';
+      document.getElementById('waitRoomSubtitle').textContent = isPrivate
+        ? 'Waiting for friends to join via your WhatsApp invite or room code.'
+        : 'Waiting for players... Empty seats auto-fill only if no one joins after 30s.';
+      document.getElementById('waitTimerBox').classList.toggle('hidden', isPrivate);
+      document.getElementById('waitPrivateCodeBox').classList.toggle('hidden', !isPrivate);
+      document.getElementById('waitRoomCodeDisplay').textContent = state.roomCode;
+      document.getElementById('waitPrivateShareRow').classList.toggle('hidden', !isPrivate);
+      document.getElementById('waitPrivateShareRow').classList.toggle('flex', isPrivate);
+      document.getElementById('skipWaitFillBtn').classList.toggle('hidden', isPrivate);
+      document.getElementById('addFriendDemoBtn').classList.toggle('hidden', !isPrivate);
+
+      showScreen('waiting');
+      renderWaitingRoom();
+
+      if (!isPrivate) {
+        document.getElementById('waitCountdownText').textContent = `${state.waitSeconds}s`;
+        state.waitInterval = setInterval(() => {
+          state.waitSeconds--;
+          document.getElementById('waitCountdownText').textContent = `${Math.max(0, state.waitSeconds)}s`;
+          if (state.waitSeconds <= 0) {
+            clearInterval(state.waitInterval);
+            fillRemainingPublicSeats();
+            showToast('30s complete — open seats filled so you can start!');
+          }
+        }, 1000);
+      }
+    }
+
+    function fillRemainingPublicSeats() {
+      while (state.lobbyRivals.length < 3) {
+        state.lobbyRivals.push(pickUnusedRealisticName());
+      }
+      renderWaitingRoom();
+    }
+
+    function skipWaitAndFillPublic() {
+      clearInterval(state.waitInterval);
+      state.waitSeconds = 0;
+      document.getElementById('waitCountdownText').textContent = '0s';
+      fillRemainingPublicSeats();
+      showToast('Lobby filled! Ready to start the auction.');
+    }
+
+    function addFriendManually() {
+      if (state.lobbyRivals.length >= 3) {
+        showToast('Room is already full (4 / 4).');
+        return;
+      }
+      const name = pickUnusedRealisticName();
+      state.lobbyRivals.push(name);
+      renderWaitingRoom();
+      showToast(`${name} joined your private room.`);
+    }
+
+    function renderWaitingRoom() {
+      const seats = [
+        { name: state.managerName, label: 'You (Host)', filled: true, isYou: true },
+        ...[0, 1, 2].map(i => {
+          const n = state.lobbyRivals[i];
+          return n
+            ? { name: n, label: 'Joined', filled: true, isYou: false }
+            : { name: 'Waiting for player...', label: 'Open Seat', filled: false, isYou: false };
+        })
+      ];
+
+      document.getElementById('waitPlayersGrid').innerHTML = seats.map(s => `
+        <div class="flex items-center justify-between rounded-2xl border p-3.5 ${
+          s.filled ? 'border-slate-600 bg-slate-900/90' : 'border-dashed border-slate-700/80 bg-slate-950/40'
+        }">
+          <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold ${
+              s.isYou ? 'accent-bg text-slate-950' : s.filled ? 'bg-slate-800 text-white' : 'bg-slate-900 text-slate-500'
+            }">
+              ${s.filled ? s.name.charAt(0).toUpperCase() : '?'}
+            </div>
+            <div>
+              <p class="text-sm font-bold ${s.filled ? 'text-white' : 'text-slate-500'}">${s.name}</p>
+              <p class="text-[11px] ${s.isYou ? 'accent-text font-semibold' : 'text-slate-400'}">${s.label}</p>
+            </div>
+          </div>
+          ${s.filled ? '<span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>' : ''}
+        </div>
+      `).join('');
+
+      const joinedCount = 1 + state.lobbyRivals.length;
+      document.getElementById('waitSeatCount').textContent = `${joinedCount} / 4 Joined`;
+      document.getElementById('waitStartAuctionBtn').disabled = state.lobbyRivals.length < 1;
+    }
+
+    function launchAuctionFromWaitingRoom() {
+      if (state.lobbyRivals.length < 1) return;
+      clearInterval(state.waitInterval);
+      startAuction(state.roomType);
+    }
+
+    function startAuction(roomType) {
+      clearTimers();
+      const c = cfg();
+      state.roomType = roomType;
+      state.managerName = (document.getElementById('managerNameInput').value || 'Aarav Mehta').trim();
+      state.startingBudget = parseInt(document.getElementById('budgetSelect').value, 10) || c.defaultBudget;
+      state.userBudget = state.startingBudget;
+      state.userSquad = [];
+      state.pool = [...c.players].sort(() => Math.random() - 0.5);
+      state.currentIndex = 0;
+      const rivalNames = state.lobbyRivals.length ? state.lobbyRivals : c.rivals;
+      state.rivals = rivalNames.map(name => ({
+        name,
+        budget: state.startingBudget,
+        squad: []
+      }));
+
+      document.getElementById('aucRoomLabel').textContent =
+        roomType === 'private' ? 'Private Room' : 'Public Lobby';
+      document.getElementById('aucRoomCodeText').textContent =
+        roomType === 'private' ? `Code: ${state.roomCode}` : 'Global Open Match';
+      document.getElementById('privateShareBar').classList.toggle('hidden', roomType !== 'private');
+      document.getElementById('privateShareBar').classList.toggle('flex', roomType === 'private');
+      document.getElementById('privateBarCode').textContent = state.roomCode;
+
+      showScreen('auction');
+      updateAuctionSidebar();
+      loadCurrentLot();
+    }
+
+    function loadCurrentLot() {
+      clearTimeout(state.aiBidTimeout);
+      clearInterval(state.timerInterval);
+
+      if (state.currentIndex >= state.pool.length || state.userSquad.length >= cfg().targetSquadSize) {
+        finishAuctionToMatch();
+        return;
+      }
+
+      const p = state.pool[state.currentIndex];
+      state.currentBid = p.base;
+      state.highestBidder = null;
+      state.timer = 10;
+
+      document.getElementById('lotNumberText').textContent = `#${state.currentIndex + 1}`;
+      document.getElementById('playerAvatar').textContent = p.icon;
+      document.getElementById('playerRoleBadge').textContent = p.role;
+      document.getElementById('playerClubText').textContent = p.club;
+      document.getElementById('playerNameText').textContent = p.name;
+      document.getElementById('playerOvrText').textContent = p.ovr;
+      document.getElementById('playerBasePrice').textContent = fmtMoney(p.base);
+      document.getElementById('playersRemainingDisplay').textContent = state.pool.length - state.currentIndex;
+      document.getElementById('auctionFeedMsg').textContent = `${p.name} is on the block! Opening price ${fmtMoney(p.base)}.`;
+
+      renderBidState();
+      startLotTimer();
+      scheduleAIBid(1400);
+    }
+
+    function startLotTimer() {
+      clearInterval(state.timerInterval);
+      const bar = document.getElementById('timerBar');
+      const txt = document.getElementById('timerText');
+      txt.textContent = `${state.timer}s`;
+      bar.style.width = '100%';
+
+      state.timerInterval = setInterval(() => {
+        state.timer -= 0.25;
+        const pct = Math.max(0, (state.timer / 10) * 100);
+        bar.style.width = `${pct}%`;
+        txt.textContent = `${Math.ceil(Math.max(0, state.timer))}s`;
+        if (state.timer <= 0) {
+          clearInterval(state.timerInterval);
+          clearTimeout(state.aiBidTimeout);
+          sellCurrentPlayer();
+        }
+      }, 250);
+    }
+
+    function userPlaceBid(inc = 10) {
+      const nextBid = getNextBidAmount(inc);
+      if (state.userBudget < nextBid || state.highestBidder === 'user') return;
+      state.currentBid = nextBid;
+      state.highestBidder = 'user';
+      state.timer = 9;
+      document.getElementById('auctionFeedMsg').textContent = `You bid ${fmtMoney(nextBid)}!`;
+      renderBidState();
+      scheduleAIBid(1500);
+    }
+
+    function scheduleAIBid(delayMs) {
+      clearTimeout(state.aiBidTimeout);
+      state.aiBidTimeout = setTimeout(() => {
+        const p = state.pool[state.currentIndex];
+        if (!p) return;
+        const inc = [10, 25, 50][Math.floor(Math.random() * 2)];
+        const nextBid = getNextBidAmount(inc);
+        const maxVal = p.base + Math.max(40, (p.ovr - 83) * 18);
+        if (nextBid > maxVal) return;
+
+        const candidates = state.rivals
+          .map((r, idx) => ({ r, idx }))
+          .filter(x => x.idx !== state.highestBidder && x.r.budget >= nextBid && x.r.squad.length < cfg().targetSquadSize);
+
+        if (!candidates.length) return;
+        if (Math.random() > 0.65 && state.highestBidder !== null) return;
+
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        state.currentBid = nextBid;
+        state.highestBidder = chosen.idx;
+        state.timer = 8.5;
+        document.getElementById('auctionFeedMsg').textContent = `${chosen.r.name} raised the bid to ${fmtMoney(nextBid)}!`;
+        renderBidState();
+        scheduleAIBid(1700 + Math.random() * 900);
+      }, delayMs);
+    }
+
+    function skipCurrentPlayer() {
+      clearInterval(state.timerInterval);
+      clearTimeout(state.aiBidTimeout);
+      sellCurrentPlayer();
+    }
+
+    function sellCurrentPlayer() {
+      const p = state.pool[state.currentIndex];
+      if (state.highestBidder === 'user') {
+        state.userBudget -= state.currentBid;
+        state.userSquad.push({ ...p, price: state.currentBid });
+        showToast(`🔨 SOLD to You! ${p.name} for ${fmtMoney(state.currentBid)}`);
+      } else if (typeof state.highestBidder === 'number') {
+        const rival = state.rivals[state.highestBidder];
+        rival.budget -= state.currentBid;
+        rival.squad.push({ ...p, price: state.currentBid });
+      } else {
+        // Assign unsold player randomly to a rival if they have space
+        const r = state.rivals.find(x => x.squad.length < cfg().targetSquadSize && x.budget >= p.base);
+        if (r) {
+          r.budget -= p.base;
+          r.squad.push({ ...p, price: p.base });
+        }
+      }
+      state.currentIndex++;
+      updateAuctionSidebar();
+      setTimeout(loadCurrentLot, 350);
+    }
+
+    function updateAuctionSidebar() {
+      document.getElementById('userBudgetDisplay').textContent = fmtMoney(state.userBudget);
+      document.getElementById('userSquadCount').textContent = `${state.userSquad.length} / ${cfg().targetSquadSize}`;
+      document.getElementById('userAvgOvr').textContent =
+        state.userSquad.length ? `OVR ${calcAvgOvr(state.userSquad)}` : 'OVR --';
+
+      const ul = document.getElementById('userSquadList');
+      if (!state.userSquad.length) {
+        ul.innerHTML = `<li class="rounded-xl border border-dashed border-slate-700 p-3 text-center text-slate-500">No players drafted yet.</li>`;
+      } else {
+        ul.innerHTML = state.userSquad.map(p => `
+          <li class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2">
+            <div class="min-w-0">
+              <div class="truncate font-bold text-white">${p.icon} ${p.name} <span class="ml-1 text-[10px] font-bold accent-text">${p.role} • ${p.ovr}</span></div>
+              <div class="truncate text-[10px] text-slate-400">${p.club}</div>
+            </div>
+            <span class="shrink-0 font-mono text-[11px] font-bold text-slate-200">${fmtMoney(p.price)}</span>
+          </li>
+        `).join('');
+      }
+
+      document.getElementById('rivalsList').innerHTML = state.rivals.map(r => `
+        <div class="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-2">
+          <div>
+            <p class="font-bold text-slate-200">${r.name}</p>
+            <p class="text-[10px] text-slate-400">Squad: ${r.squad.length}/${cfg().targetSquadSize}</p>
+          </div>
+          <span class="font-mono text-xs font-bold secondary-text">${fmtMoney(r.budget)}</span>
+        </div>
+      `).join('');
+
+      const upNextEl = document.getElementById('upNextList');
+      if (upNextEl) {
+        const upcoming = state.pool.slice(state.currentIndex + 1, state.currentIndex + 6);
+        upNextEl.innerHTML = upcoming.length
+          ? upcoming.map(p => `
+              <li class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-2">
+                <div class="min-w-0">
+                  <div class="truncate font-bold text-slate-200">${p.icon} ${p.name}</div>
+                  <div class="truncate text-[10px] text-slate-400">${p.club}</div>
+                </div>
+                <span class="shrink-0 font-mono text-[10px] font-bold accent-text">${fmtMoney(p.base)}</span>
+              </li>
+            `).join('')
+          : `<li class="rounded-xl border border-dashed border-slate-700 p-3 text-center text-slate-500">Last lot in the auction.</li>`;
+      }
+    }
+
+    function autoFillAndGoToMatch() {
+      clearTimers();
+      const c = cfg();
+      const remaining = state.pool.slice(state.currentIndex);
+      for (const p of remaining) {
+        if (state.userSquad.length >= c.targetSquadSize) break;
+        state.userSquad.push({ ...p, price: p.base });
+        state.userBudget = Math.max(0, state.userBudget - p.base);
+      }
+      state.rivals.forEach(r => {
+        for (const p of remaining) {
+          if (r.squad.length >= c.targetSquadSize) break;
+          if (!state.userSquad.some(u => u.name === p.name) && !r.squad.some(x => x.name === p.name)) {
+            r.squad.push({ ...p, price: p.base });
+            r.budget = Math.max(0, r.budget - p.base);
+          }
+        }
+      });
+      updateAuctionSidebar();
+      finishAuctionToMatch();
+    }
+
+    function finishAuctionToMatch() {
+      clearTimers();
+      const lineupEl = document.getElementById('matchLineupList');
+      if (lineupEl) {
+        lineupEl.innerHTML = state.userSquad.length
+          ? state.userSquad.map(p => `
+              <li class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2">
+                <div class="min-w-0">
+                  <div class="truncate font-bold text-white">${p.icon} ${p.name}</div>
+                  <div class="truncate text-[10px] text-slate-400">${p.club}</div>
+                </div>
+                <span class="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold accent-text">${p.role} • ${p.ovr}</span>
+              </li>
+            `).join('')
+          : `<li class="rounded-xl border border-dashed border-slate-700 p-3 text-center text-slate-500">No players drafted.</li>`;
+      }
+
+      const rival = state.rivals[0] || { name: 'Rival XI' };
+      document.getElementById('sbUserLabel').textContent = state.managerName;
+      document.getElementById('sbRivalLabel').textContent = rival.name;
+      document.getElementById('sbUserScore').textContent = '0';
+      document.getElementById('sbRivalScore').textContent = '0';
+      document.getElementById('sbClock').textContent = state.sport === 'football' ? "0'" : 'Ov 0';
+      document.getElementById('matchStageBadge').textContent = 'MATCH DAY';
+
+      const feed = document.getElementById('commentaryFeed');
+      if (feed) {
+        feed.innerHTML = `<li class="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-slate-400">You're in the coach's dugout. Click Kick Off to watch the live 3D match!</li>`;
+      }
+      const banner = document.getElementById('matchResultBanner');
+      if (banner) banner.classList.add('hidden');
+      const postReset = document.getElementById('postMatchResetBtn');
+      if (postReset) postReset.classList.add('hidden');
+      const startBtn = document.getElementById('startMatchBtn');
+      if (startBtn) {
+        startBtn.disabled = false;
+        startBtn.textContent = cfg().kickoffLabel;
+      }
+
+      showScreen('match');
+      setTimeout(initStadium3D, 50);
+    }
+
+    // ==================== 3D STADIUM VIEWER (THREE.JS) ====================
+    let stadium3D = {
+      initialized: false,
+      running: false,
+      sport: null,
+      scene: null,
+      camera: null,
+      renderer: null,
+      rafId: null,
+      ball: null,
+      ballTrail: [],
+      homePlayers: [],
+      awayPlayers: [],
+      ballTarget: { x: 0, z: 0, y: 0.35 },
+      isDragging: false,
+      lastX: 0,
+      lastY: 0,
+      yaw: 0,
+      pitch: 0.22,
+      camPreset: 'coach',
+      playMode: 'idle', // idle | pass | shot | goal | save | bowl | bat | six
+      playTimer: 0,
+      ballVel: { x: 0, y: 0, z: 0 },
+      carrier: null,
+      focusPlayer: null
+    };
+
+    function setLivePlayStatus(text, active = true) {
+      const el = document.getElementById('livePlayText');
+      const dot = document.getElementById('livePlayDot');
+      if (el) el.textContent = text;
+      if (dot) {
+        dot.className = `h-2 w-2 rounded-full ${active ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`;
+      }
+    }
+
+    function createTurfTexture(isFootball) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      if (isFootball) {
+        const stripes = 16;
+        const sw = canvas.width / stripes;
+        for (let i = 0; i < stripes; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+          ctx.fillRect(i * sw, 0, sw + 1, canvas.height);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(48, 96, canvas.width - 96, canvas.height - 192);
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 96);
+        ctx.lineTo(canvas.width / 2, canvas.height - 96);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2, canvas.height / 2, 118, 0, Math.PI * 2);
+        ctx.stroke();
+        // Penalty boxes
+        ctx.strokeRect(48, 300, 150, 424);
+        ctx.strokeRect(canvas.width - 198, 300, 150, 424);
+      } else {
+        const grad = ctx.createRadialGradient(512, 512, 60, 512, 512, 512);
+        grad.addColorStop(0, '#22c55e');
+        grad.addColorStop(0.55, '#15803d');
+        grad.addColorStop(1, '#14532d');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1024, 1024);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(512, 512, 310, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.strokeRect(330, 456, 364, 112);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createBallTexture(isFootball) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      if (isFootball) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.fillStyle = '#0f172a';
+        for (let x = 20; x < 256; x += 64) {
+          for (let y = 20; y < 128; y += 64) {
+            ctx.beginPath();
+            ctx.arc(x, y, 16, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 0, 128);
+        g.addColorStop(0, '#dc2626');
+        g.addColorStop(0.47, '#991b1b');
+        g.addColorStop(0.5, '#fef08a');
+        g.addColorStop(0.53, '#991b1b');
+        g.addColorStop(1, '#7f1d1d');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 128);
+      }
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createJerseyTexture(hexColor, numberText) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#' + hexColor.toString(16).padStart(6, '0');
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, 0, 128, 18);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 54px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(numberText), 64, 72);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function flashStadiumEvent(text) {
+      const box = document.getElementById('stadiumEventFlash');
+      const label = document.getElementById('stadiumEventFlashText');
+      if (!box || !label) return;
+      label.textContent = text;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      clearTimeout(box._t);
+      box._t = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    function setCameraPreset(preset) {
+      stadium3D.camPreset = preset;
+      stadium3D.yaw = 0;
+      stadium3D.pitch = preset === 'coach' ? 0.16 : preset === 'broadcast' ? 0.36 : 0.92;
+      ['coach', 'broadcast', 'top'].forEach(p => {
+        const btn = document.getElementById(`cam${p.charAt(0).toUpperCase() + p.slice(1)}Btn`);
+        if (!btn) return;
+        if (p === preset) {
+          btn.className = 'rounded-lg accent-bg px-2.5 py-1 text-[11px] font-extrabold text-slate-950 shadow';
+        } else {
+          btn.className = 'rounded-lg border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur hover:bg-slate-800';
+        }
+      });
+    }
+
+    function drawRadar() {
+      const rc = document.getElementById('stadiumRadarCanvas');
+      if (!rc || !stadium3D.ball) return;
+      const ctx = rc.getContext('2d');
+      const w = rc.width, h = rc.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#0f291e';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 4);
+      ctx.lineTo(w / 2, h - 4);
+      ctx.stroke();
+
+      const mapX = x => w / 2 + (x / 19) * (w / 2 - 8);
+      const mapY = z => h / 2 + (z / 13) * (h / 2 - 8);
+
+      ctx.fillStyle = '#34d399';
+      stadium3D.homePlayers.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(mapX(p.position.x), mapY(p.position.z), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = '#fb7185';
+      stadium3D.awayPlayers.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(mapX(p.position.x), mapY(p.position.z), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mapX(stadium3D.ball.position.x), mapY(stadium3D.ball.position.z), 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function initStadium3D() {
+      const container = document.getElementById('stadium3dContainer');
+      if (!container || typeof THREE === 'undefined') return;
+
+      if (stadium3D.rafId) cancelAnimationFrame(stadium3D.rafId);
+      container.innerHTML = '';
+
+      const width = container.clientWidth || 640;
+      const height = container.clientHeight || 400;
+      const isFootball = state.sport === 'football';
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050b16);
+      scene.fog = new THREE.FogExp2(0x050b16, 0.014);
+
+      const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 240);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Stadium Lighting + Floodlights
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.85));
+      const sunLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      sunLight.position.set(18, 34, 20);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+      scene.add(sunLight);
+
+      const towerCoords = [[-25, -18], [25, -18], [-25, 18], [25, 18]];
+      towerCoords.forEach(([tx, tz]) => {
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.55, 19, 8),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })
+        );
+        pole.position.set(tx, 9.5, tz);
+        scene.add(pole);
+        const lamp = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 1.4, 0.7),
+          new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+        );
+        lamp.position.set(tx * 0.92, 19, tz * 0.92);
+        lamp.lookAt(0, 0, 0);
+        scene.add(lamp);
+      });
+
+      // Outer Stadium Bowl & Crowd Stands
+      const bowlMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+      const crowdColors = [0x38bdf8, 0xf43f5e, 0xfbbf24, 0x34d399, 0xa78bfa, 0xf8fafc];
+      [
+        { pos: [0, 3.2, -18.5], size: [54, 6.5, 4.5], rows: 4 },
+        { pos: [0, 3.2, 18.5], size: [54, 6.5, 4.5], rows: 4 },
+        { pos: [-25.5, 3.2, 0], size: [4.5, 6.5, 38], rows: 4 },
+        { pos: [25.5, 3.2, 0], size: [4.5, 6.5, 38], rows: 4 }
+      ].forEach((st, idx) => {
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(...st.size), bowlMat);
+        stand.position.set(...st.pos);
+        stand.receiveShadow = true;
+        scene.add(stand);
+
+        // Spectator dots along tiers
+        const count = idx < 2 ? 26 : 18;
+        for (let r = 0; r < st.rows; r++) {
+          for (let i = 0; i < count; i++) {
+            const spec = new THREE.Mesh(
+              new THREE.SphereGeometry(0.28, 6, 6),
+              new THREE.MeshLambertMaterial({ color: crowdColors[(i + r * 3 + idx) % crowdColors.length] })
+            );
+            const t = (i / (count - 1)) - 0.5;
+            if (idx < 2) {
+              spec.position.set(t * (st.size[0] - 4), 1.6 + r * 1.25, st.pos[2] + (idx === 0 ? 1.5 : -1.5));
+            } else {
+              spec.position.set(st.pos[0] + (idx === 2 ? 1.5 : -1.5), 1.6 + r * 1.25, t * (st.size[2] - 4));
+            }
+            scene.add(spec);
+          }
+        }
+      });
+
+      // Coach Dugout Bench on Touchline (kept low so the coach camera isn't blocked)
+      const dugoutRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(7.5, 0.18, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.4, roughness: 0.5 })
+      );
+      dugoutRoof.position.set(0, 1.35, 13.8);
+      scene.add(dugoutRoof);
+
+      // Textured Turf
+      const turfTex = createTurfTexture(isFootball);
+      const field = new THREE.Mesh(
+        isFootball ? new THREE.PlaneGeometry(36, 23) : new THREE.CircleGeometry(18.5, 64),
+        new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.85 })
+      );
+      field.rotation.x = -Math.PI / 2;
+      field.receiveShadow = true;
+      scene.add(field);
+
+      if (isFootball) {
+        const netMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, wireframe: true, transparent: true, opacity: 0.45 });
+        const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.2 });
+        [-17.8, 17.8].forEach((gx, i) => {
+          const dir = i === 0 ? -1 : 1;
+          const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 5.4, 10), postMat);
+          crossbar.rotation.x = Math.PI / 2;
+          crossbar.position.set(gx, 2.4, 0);
+          scene.add(crossbar);
+          [-2.7, 2.7].forEach(gz => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.4, 10), postMat);
+            post.position.set(gx, 1.2, gz);
+            scene.add(post);
+          });
+          const net = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.35, 5.3), netMat);
+          net.position.set(gx + dir * 0.9, 1.18, 0);
+          scene.add(net);
+        });
+      } else {
+        const pitch = new THREE.Mesh(
+          new THREE.PlaneGeometry(11.5, 2.6),
+          new THREE.MeshStandardMaterial({ color: 0xd6b57c, roughness: 0.95 })
+        );
+        pitch.rotation.x = -Math.PI / 2;
+        pitch.position.y = 0.03;
+        pitch.receiveShadow = true;
+        scene.add(pitch);
+        const stumpMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7 });
+        [-5.2, 5.2].forEach(sx => {
+          [-0.26, 0, 0.26].forEach(sz => {
+            const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.95, 8), stumpMat);
+            stump.position.set(sx, 0.48, sz);
+            scene.add(stump);
+          });
+        });
+      }
+
+      // Articulated Athletes (Torso with jersey number, head, arms, legs, shadow)
+      const makeAthlete = (colorHex, jerseyNum, x, z, isCaptain) => {
+        const grp = new THREE.Group();
+        const jerseyTex = createJerseyTexture(colorHex, jerseyNum);
+
+        const shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(0.55, 16),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
+        );
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.03;
+        grp.add(shadow);
+
+        const torso = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.28, 0.85, 14),
+          new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.6 })
+        );
+        torso.position.y = 1.05;
+        torso.castShadow = true;
+        grp.add(torso);
+
+        const shorts = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.29, 0.27, 0.32, 12),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+        );
+        shorts.position.y = 0.56;
+        grp.add(shorts);
+
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 14, 14),
+          new THREE.MeshStandardMaterial({ color: 0xeab68c, roughness: 0.7 })
+        );
+        head.position.y = 1.72;
+        head.castShadow = true;
+        grp.add(head);
+
+        const hair = new THREE.Mesh(
+          new THREE.SphereGeometry(0.25, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+        );
+        hair.position.y = 1.76;
+        grp.add(hair);
+
+        if (isCaptain) {
+          const armband = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.14, 0.1, 10),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+          );
+          armband.position.set(0.36, 1.22, 0);
+          grp.add(armband);
+        }
+
+        const legGeo = new THREE.CylinderGeometry(0.09, 0.075, 0.52, 8);
+        const legMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
+        const leftLeg = new THREE.Mesh(legGeo, legMat);
+        leftLeg.position.set(-0.13, 0.26, 0);
+        const rightLeg = new THREE.Mesh(legGeo, legMat);
+        rightLeg.position.set(0.13, 0.26, 0);
+        grp.add(leftLeg, rightLeg);
+
+        grp.position.set(x, 0, z);
+        grp.userData = {
+          homeX: x,
+          homeZ: z,
+          targetX: x,
+          targetZ: z,
+          phase: Math.random() * Math.PI * 2,
+          celebrateUntil: 0,
+          leftLeg,
+          rightLeg,
+          torso
+        };
+        scene.add(grp);
+        return grp;
+      };
+
+      const homeColor = isFootball ? 0x10b981 : 0x2563eb;
+      const awayColor = 0xe11d48;
+      // Football uses 2-bank formations; Cricket uses crease, bowler, keeper, and ring/boundary fielders
+      const homePositions = isFootball
+        ? [[-14, 0], [-9, -5.5], [-9, 5.5], [-3, -3], [-3, 3], [5, -5], [5, 5]]
+        : [[-4.3, 0.35], [-4.3, -1.2], [5.8, 0], [-6.2, 0], [0, -9.5], [10.5, -7.5], [10.5, 7.5]];
+      const awayPositions = isFootball
+        ? [[14, 0], [9, -5.5], [9, 5.5], [3, -3], [3, 3], [-5, -5], [-5, 5]]
+        : [[6.4, 0], [0, 9.8], [-9.8, -6.8], [-9.8, 6.8], [0, -13.8], [13.5, 0], [-13.5, 0]];
+      const homeNums = [1, 4, 5, 8, 10, 7, 9];
+      const awayNums = [1, 3, 6, 11, 14, 17, 19];
+
+      stadium3D.homePlayers = homePositions.map(([x, z], i) => makeAthlete(homeColor, homeNums[i], x, z, i === 4));
+      stadium3D.awayPlayers = awayPositions.map(([x, z], i) => makeAthlete(awayColor, awayNums[i], x, z, i === 4));
+
+      // Cricket Bat prop for active striker
+      const bat = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 1.05, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 })
+      );
+      bat.visible = !isFootball;
+      scene.add(bat);
+      stadium3D.bat = bat;
+
+      // Textured Ball + Trail
+      const ballTex = createBallTexture(isFootball);
+      const ball = new THREE.Mesh(
+        new THREE.SphereGeometry(isFootball ? 0.36 : 0.24, 20, 20),
+        new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.4, metalness: 0.1 })
+      );
+      ball.position.set(0, 0.36, 0);
+      ball.castShadow = true;
+      scene.add(ball);
+
+      stadium3D.ballTrail = [];
+      for (let i = 0; i < 6; i++) {
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(Math.max(0.08, 0.28 - i * 0.035), 10, 10),
+          new THREE.MeshBasicMaterial({ color: isFootball ? 0x34d399 : 0xf59e0b, transparent: true, opacity: 0.35 - i * 0.05 })
+        );
+        scene.add(dot);
+        stadium3D.ballTrail.push(dot);
+      }
+
+      stadium3D.scene = scene;
+      stadium3D.camera = camera;
+      stadium3D.renderer = renderer;
+      stadium3D.ball = ball;
+      stadium3D.sport = state.sport;
+      stadium3D.initialized = true;
+      stadium3D.running = false;
+      stadium3D.playMode = 'idle';
+      stadium3D.carrier = stadium3D.homePlayers[4] || null;
+      stadium3D.focusPlayer = stadium3D.carrier;
+      setCameraPreset(stadium3D.camPreset);
+
+      const onDown = (e) => {
+        stadium3D.isDragging = true;
+        const pt = e.touches ? e.touches[0] : e;
+        stadium3D.lastX = pt.clientX;
+        stadium3D.lastY = pt.clientY;
+      };
+      const onMove = (e) => {
+        if (!stadium3D.isDragging) return;
+        const pt = e.touches ? e.touches[0] : e;
+        stadium3D.yaw -= (pt.clientX - stadium3D.lastX) * 0.006;
+        stadium3D.pitch = Math.max(0.09, Math.min(1.15, stadium3D.pitch + (pt.clientY - stadium3D.lastY) * 0.004));
+        stadium3D.lastX = pt.clientX;
+        stadium3D.lastY = pt.clientY;
+      };
+      const onUp = () => { stadium3D.isDragging = false; };
+
+      container.onmousedown = onDown;
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      container.ontouchstart = onDown;
+      container.ontouchmove = onMove;
+      container.ontouchend = onUp;
+
+      const animate = (t) => {
+        stadium3D.rafId = requestAnimationFrame(animate);
+        const time = t * 0.001;
+
+        const dist = stadium3D.camPreset === 'coach' ? 16.5 : stadium3D.camPreset === 'broadcast' ? 24 : 31;
+        const baseZ = stadium3D.camPreset === 'coach' ? 10.5 : 0;
+        const cx = Math.sin(stadium3D.yaw) * dist * Math.cos(stadium3D.pitch);
+        const cy = Math.max(3.4, Math.sin(stadium3D.pitch) * dist);
+        const cz = Math.cos(stadium3D.yaw) * dist * Math.cos(stadium3D.pitch) + baseZ * 0.14;
+        camera.position.set(cx, cy, cz);
+
+        const lookX = stadium3D.ball ? stadium3D.ball.position.x * 0.42 : 0;
+        const lookZ = stadium3D.ball ? stadium3D.ball.position.z * 0.35 : 0;
+        camera.lookAt(lookX, 1.2, lookZ);
+
+        if (stadium3D.playTimer > 0) {
+          stadium3D.playTimer -= 0.016;
+          if (stadium3D.playTimer <= 0 && stadium3D.running) {
+            stadium3D.playMode = 'pass';
+          }
+        }
+
+        if (stadium3D.ball) {
+          const prevX = ball.position.x;
+          const prevZ = ball.position.z;
+
+          if (stadium3D.running && stadium3D.carrier && stadium3D.playMode === 'pass') {
+            // Dribble / carry slightly ahead of the active player
+            const dirX = Math.sin(stadium3D.carrier.rotation.y) * 0.9;
+            const dirZ = Math.cos(stadium3D.carrier.rotation.y) * 0.9;
+            stadium3D.ballTarget.x = THREE.MathUtils.clamp(stadium3D.carrier.position.x + dirX, -16.5, 16.5);
+            stadium3D.ballTarget.z = THREE.MathUtils.clamp(stadium3D.carrier.position.z + dirZ, -10, 10);
+            stadium3D.ballTarget.y = 0.45;
+          }
+
+          const lerpRate = stadium3D.playMode === 'shot' || stadium3D.playMode === 'six' ? 0.18 : 0.12;
+          ball.position.x += (stadium3D.ballTarget.x - ball.position.x) * lerpRate;
+          ball.position.z += (stadium3D.ballTarget.z - ball.position.z) * lerpRate;
+
+          const arcLift = (stadium3D.playMode === 'shot' || stadium3D.playMode === 'six')
+            ? Math.sin(Math.min(1, Math.hypot(stadium3D.ballTarget.x - ball.position.x, stadium3D.ballTarget.z - ball.position.z) / 14) * Math.PI) * 4.2
+            : (stadium3D.running ? Math.abs(Math.sin(time * 8)) * 0.65 : 0);
+          ball.position.y = Math.max(0.42, stadium3D.ballTarget.y + arcLift);
+          ball.rotation.x += (ball.position.z - prevZ) * 0.9 + (stadium3D.running ? 0.14 : 0.01);
+          ball.rotation.z -= (ball.position.x - prevX) * 0.9;
+
+          stadium3D.ballTrail.forEach((dot, idx) => {
+            const factor = (idx + 1) * 0.14;
+            dot.position.x = ball.position.x + (prevX - ball.position.x) * (factor * 7);
+            dot.position.z = ball.position.z + (prevZ - ball.position.z) * (factor * 7);
+            dot.position.y = Math.max(0.25, ball.position.y - idx * 0.05);
+          });
+        }
+
+        const allPlayers = stadium3D.homePlayers.concat(stadium3D.awayPlayers);
+        allPlayers.forEach((pl, idx) => {
+          const isHome = idx < stadium3D.homePlayers.length;
+          const teamIdx = isHome ? idx : idx - stadium3D.homePlayers.length;
+          const isGoalie = isFootball && (teamIdx === 0);
+          const isCarrier = pl === stadium3D.carrier;
+
+          if (!isFootball) {
+            // Cricket choreography: batters stay near crease, bowler runs in, fielders chase only on shots/sixes
+            const isStriker = isHome && teamIdx === 0;
+            const isNonStriker = isHome && teamIdx === 1;
+            const isBowler = !isHome && teamIdx === 0;
+            const isKeeper = !isHome && teamIdx === 1;
+
+            if (stadium3D.running) {
+              if (isStriker) {
+                pl.userData.targetX = pl.userData.homeX;
+                pl.userData.targetZ = pl.userData.homeZ;
+              } else if (isNonStriker) {
+                const runShift = stadium3D.playMode === 'pass' ? Math.sin(time * 4) * 2.2 : 0;
+                pl.userData.targetX = pl.userData.homeX + runShift;
+                pl.userData.targetZ = pl.userData.homeZ;
+              } else if (isBowler) {
+                const runUp = stadium3D.playMode === 'bowl' ? -Math.abs(Math.sin(time * 6)) * 5.5 : 0;
+                pl.userData.targetX = pl.userData.homeX + runUp;
+                pl.userData.targetZ = pl.userData.homeZ;
+              } else if (isKeeper) {
+                pl.userData.targetX = pl.userData.homeX;
+                pl.userData.targetZ = pl.userData.homeZ + Math.sin(time * 2) * 0.25;
+              } else if (stadium3D.playMode === 'shot' || stadium3D.playMode === 'six') {
+                // Nearest fielder angles toward the ball trajectory
+                const distToBall = Math.hypot(pl.userData.homeX - stadium3D.ball.position.x, pl.userData.homeZ - stadium3D.ball.position.z);
+                if (distToBall < 11) {
+                  pl.userData.targetX = stadium3D.ball.position.x * 0.85;
+                  pl.userData.targetZ = stadium3D.ball.position.z * 0.85;
+                } else {
+                  pl.userData.targetX = pl.userData.homeX;
+                  pl.userData.targetZ = pl.userData.homeZ;
+                }
+              } else {
+                pl.userData.targetX = pl.userData.homeX;
+                pl.userData.targetZ = pl.userData.homeZ;
+              }
+            } else {
+              pl.userData.targetX = pl.userData.homeX;
+              pl.userData.targetZ = pl.userData.homeZ;
+            }
+          } else if (stadium3D.running) {
+            if (isGoalie) {
+              pl.userData.targetX = pl.userData.homeX;
+              pl.userData.targetZ = THREE.MathUtils.clamp(stadium3D.ball.position.z * 0.45, -2.5, 2.5);
+            } else if (isCarrier) {
+              pl.userData.targetX = stadium3D.ballTarget.x;
+              pl.userData.targetZ = stadium3D.ballTarget.z;
+            } else {
+              const pressWeight = 0.56;
+              const laneShift = Math.sin(time * 1.8 + pl.userData.phase) * 3.1;
+              pl.userData.targetX = THREE.MathUtils.clamp(
+                pl.userData.homeX * (1 - pressWeight) + stadium3D.ball.position.x * pressWeight,
+                -16.5,
+                16.5
+              );
+              pl.userData.targetZ = THREE.MathUtils.clamp(
+                pl.userData.homeZ * 0.68 + stadium3D.ball.position.z * 0.32 + laneShift * 0.4,
+                -10.2,
+                10.2
+              );
+            }
+          } else {
+            pl.userData.targetX = pl.userData.homeX;
+            pl.userData.targetZ = pl.userData.homeZ;
+          }
+
+          const dx = pl.userData.targetX - pl.position.x;
+          const dz = pl.userData.targetZ - pl.position.z;
+          const moveSpeed = isCarrier ? 0.14 : 0.075;
+          pl.position.x += dx * moveSpeed;
+          pl.position.z += dz * moveSpeed;
+
+          const lookTargetX = !isFootball && isHome && teamIdx === 0 ? 5.8 : (isCarrier ? stadium3D.ball.position.x : pl.position.x + dx);
+          const lookTargetZ = !isFootball && isHome && teamIdx === 0 ? 0 : (isCarrier ? stadium3D.ball.position.z : pl.position.z + dz);
+          if (Math.hypot(lookTargetX - pl.position.x, lookTargetZ - pl.position.z) > 0.05) {
+            pl.rotation.y = Math.atan2(lookTargetX - pl.position.x, lookTargetZ - pl.position.z);
+          }
+
+          const speedMag = Math.hypot(dx, dz);
+          const stride = stadium3D.running && speedMag > 0.15 ? Math.sin(time * 13 + pl.userData.phase) * 0.62 : 0;
+          pl.userData.leftLeg.rotation.x = stride;
+          pl.userData.rightLeg.rotation.x = -stride;
+
+          const celebrating = time < pl.userData.celebrateUntil;
+          const jump = celebrating ? Math.abs(Math.sin(time * 10)) * 0.9 : 0;
+          pl.userData.torso.position.y = 1.05 + Math.abs(stride) * 0.08 + jump;
+          pl.position.y = jump * 0.35;
+        });
+
+        // Position cricket bat on striker at the crease
+        if (stadium3D.bat) {
+          stadium3D.bat.visible = !isFootball && stadium3D.running;
+          if (stadium3D.bat.visible && stadium3D.homePlayers[0]) {
+            const striker = stadium3D.homePlayers[0];
+            stadium3D.bat.position.set(striker.position.x + 0.38, 1.0, striker.position.z + 0.12);
+            stadium3D.bat.rotation.z = stadium3D.playMode === 'six' || stadium3D.playMode === 'shot'
+              ? Math.sin(time * 18) * 1.15
+              : -0.35;
+          }
+        }
+
+        drawRadar();
+        renderer.render(scene, camera);
+      };
+      stadium3D.rafId = requestAnimationFrame(animate);
+    }
+
+    function startMatchSimulation() {
+      clearInterval(state.matchInterval);
+      const startBtn = document.getElementById('startMatchBtn');
+      const stopBtn = document.getElementById('stopMatchBtn');
+      const durationVal = (document.getElementById('matchDurationSelect') || {}).value || '1';
+      if (startBtn) startBtn.disabled = true;
+      if (stopBtn) stopBtn.classList.remove('hidden');
+
+      if (!stadium3D.initialized || stadium3D.sport !== state.sport) {
+        initStadium3D();
+      }
+      stadium3D.running = true;
+      stadium3D.playMode = 'pass';
+      setLivePlayStatus(state.sport === 'football' ? 'Live build-up play...' : 'Bowler running in...', true);
+
+      const feed = document.getElementById('commentaryFeed');
+      if (feed) feed.innerHTML = '';
+
+      const isFootball = state.sport === 'football';
+      const userOvr = calcAvgOvr(state.userSquad);
+      const rival = state.rivals[0] || { name: 'Rival XI', squad: [] };
+      const rivalOvr = calcAvgOvr(rival.squad);
+      const isContinuous = durationVal === 'continuous';
+      const maxSeconds = isContinuous ? Infinity : parseInt(durationVal, 10) * 60;
+      const tickMs = 1500;
+      const maxSteps = isContinuous ? Infinity : Math.ceil((maxSeconds * 1000) / tickMs);
+      let step = 0;
+      let userScore = 0;
+      let rivalScore = 0;
+
+      state.liveMatch = {
+        userScore: 0,
+        rivalScore: 0,
+        userOvr,
+        rivalName: rival.name
+      };
+
+      const addLine = (tag, text, highlight = false) => {
+        if (!feed) return;
+        const li = document.createElement('li');
+        li.className = `rounded-xl border p-3 ${highlight ? 'border-emerald-500/40 bg-emerald-500/10 text-white font-semibold' : 'border-slate-800 bg-slate-950/60 text-slate-300'}`;
+        li.innerHTML = `<span class="mr-2 font-mono text-xs font-bold accent-text">${tag}</span>${text}`;
+        feed.prepend(li);
+      };
+
+      const pickUserPlayer = () => {
+        if (!state.userSquad.length) return { name: state.managerName };
+        return state.userSquad[Math.floor(Math.random() * state.userSquad.length)];
+      };
+
+      state.matchInterval = setInterval(() => {
+        step++;
+        const p = pickUserPlayer();
+        const totalMins = isFootball ? step * 2 : step;
+        const tag = isFootball ? `${totalMins}'` : `Ov ${totalMins}`;
+        const userChance = 0.48 + (userOvr - rivalOvr) * 0.015;
+
+        document.getElementById('sbClock').textContent = tag;
+
+        if (isFootball) {
+          const r = Math.random();
+          const nowSec = performance.now() * 0.001;
+          if (r < userChance * 0.35) {
+            userScore++;
+            const scorer = stadium3D.homePlayers[4 + (step % 3)] || stadium3D.homePlayers[4];
+            stadium3D.carrier = scorer;
+            stadium3D.playMode = 'shot';
+            stadium3D.playTimer = 1.4;
+            stadium3D.ballTarget = { x: 17.4, z: (Math.random() - 0.5) * 2.2, y: 1.35 };
+            scorer.userData.celebrateUntil = nowSec + 2.4;
+            flashStadiumEvent(`⚽ GOAL! ${p.name}!`);
+            setLivePlayStatus(`GOAL! ${p.name} rifled it into the top corner!`, true);
+            addLine(tag, `⚽ GOAL! ${p.name} finishes a brilliant move! (${userScore} - ${rivalScore})`, true);
+          } else if (r < userChance * 0.35 + 0.18) {
+            rivalScore++;
+            const striker = stadium3D.awayPlayers[4 + (step % 3)] || stadium3D.awayPlayers[4];
+            stadium3D.carrier = striker;
+            stadium3D.playMode = 'shot';
+            stadium3D.playTimer = 1.4;
+            stadium3D.ballTarget = { x: -17.4, z: (Math.random() - 0.5) * 2.2, y: 1.25 };
+            striker.userData.celebrateUntil = nowSec + 2.0;
+            flashStadiumEvent(`Goal for ${rival.name}`);
+            setLivePlayStatus(`${rival.name} broke through and scored!`, true);
+            addLine(tag, `${rival.name} strikes back on the counter! (${userScore} - ${rivalScore})`);
+          } else {
+            const passer = stadium3D.homePlayers[1 + (step % 6)] || stadium3D.homePlayers[4];
+            stadium3D.carrier = passer;
+            stadium3D.playMode = 'pass';
+            stadium3D.ballTarget = { x: (Math.random() - 0.5) * 22, z: (Math.random() - 0.5) * 11, y: 0.36 };
+            setLivePlayStatus(`${p.name} driving forward with the ball...`, true);
+            addLine(tag, `Strong play from ${p.name} keeps the midfield battle intense.`);
+          }
+        } else {
+          const uRuns = Math.floor(Math.random() * 14) + (userOvr >= rivalOvr ? 8 : 6);
+          const rRuns = Math.floor(Math.random() * 14) + 7;
+          userScore += uRuns;
+          rivalScore += rRuns;
+          const isSix = uRuns >= 18;
+          stadium3D.carrier = stadium3D.homePlayers[0];
+          stadium3D.playMode = isSix ? 'six' : 'shot';
+          stadium3D.playTimer = isSix ? 1.5 : 1.0;
+          stadium3D.ballTarget = {
+            x: (Math.random() > 0.5 ? 1 : -1) * (isSix ? 16.5 : 9.5),
+            z: (Math.random() - 0.5) * 15,
+            y: isSix ? 3.8 : 0.55
+          };
+          if (isSix) {
+            stadium3D.homePlayers[0].userData.celebrateUntil = performance.now() * 0.001 + 2.2;
+            flashStadiumEvent(`🏏 HUGE OVER! +${uRuns} by ${p.name}`);
+            setLivePlayStatus(`MAXIMUM! ${p.name} launches it into the stands!`, true);
+          } else {
+            setLivePlayStatus(`${p.name} working the gaps for quick runs...`, true);
+          }
+          addLine(tag, `🏏 ${p.name} helps add ${uRuns} runs! Score: ${userScore} vs ${rivalScore}`, isSix);
+        }
+
+        state.liveMatch.userScore = userScore;
+        state.liveMatch.rivalScore = rivalScore;
+        document.getElementById('sbUserScore').textContent = userScore;
+        document.getElementById('sbRivalScore').textContent = rivalScore;
+
+        if (!isContinuous && step >= maxSteps) {
+          stopAndEndMatch();
+        }
+      }, tickMs);
+    }
+
+    function stopAndEndMatch() {
+      clearInterval(state.matchInterval);
+      stadium3D.running = false;
+      stadium3D.playMode = 'idle';
+      stadium3D.ballTarget = { x: 0, z: 0, y: 0.35 };
+      setLivePlayStatus('Full Time — Dugout view paused', false);
+      const stopBtn = document.getElementById('stopMatchBtn');
+      if (stopBtn) stopBtn.classList.add('hidden');
+
+      const lm = state.liveMatch || { userScore: 0, rivalScore: 0, userOvr: calcAvgOvr(state.userSquad), rivalName: 'Rival XI' };
+      const win = lm.userScore > lm.rivalScore;
+      const draw = lm.userScore === lm.rivalScore;
+      const headline = win ? '🏆 VICTORY!' : draw ? '🤝 MATCH DRAWN' : 'DEFEAT';
+      const summary = `${state.managerName} (${lm.userScore}) vs ${lm.rivalName} (${lm.rivalScore})`;
+      const stats = [
+        { label: 'Your Score', value: lm.userScore },
+        { label: 'Rival Score', value: lm.rivalScore },
+        { label: 'Squad OVR', value: lm.userOvr }
+      ];
+      flashStadiumEvent(headline);
+      showMatchResult(headline, summary, stats);
+    }
+
+    function showMatchResult(headline, summary, stats) {
+      document.getElementById('matchStageBadge').textContent = '🏁 FULL TIME';
+      document.getElementById('resultHeadline').textContent = headline;
+      document.getElementById('resultSummary').textContent = summary;
+      document.getElementById('matchStatsGrid').innerHTML = stats.map(s => `
+        <div class="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">${s.label}</div>
+          <div class="mt-0.5 text-base font-black text-white">${s.value}</div>
+        </div>
+      `).join('');
+      document.getElementById('matchResultBanner').classList.remove('hidden');
+      document.getElementById('postMatchResetBtn').classList.remove('hidden');
+    }
+
+    // ==================== RESET ====================
+    function resetGame() {
+      clearTimers();
+      state.userSquad = [];
+      state.rivals = [];
+      state.roomCode = generateRoomCode();
+      document.getElementById('roomCodeBadge').textContent = state.roomCode;
+      showScreen('lobby');
+      showToast('↻ Auction reset! Ready for a fresh round.');
+    }
+
+    // ==================== INIT ====================
+    (function init() {
+      state.roomCode = generateRoomCode();
+      document.getElementById('roomCodeBadge').textContent = state.roomCode;
+      applySportTheme();
+    })();
+  </script>
+</body>
+</html>
